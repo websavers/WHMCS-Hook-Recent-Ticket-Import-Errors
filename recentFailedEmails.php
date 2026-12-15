@@ -80,7 +80,8 @@ add_hook('AdminSupportTicketPagePreTickets', 1, function($vars) {
 	return "$output</table><br /></div>
 	<script>
         jQuery(document).ready(function($){ /* Move to bottom of page */
-            $('#recently-blocked').appendTo('#contentarea > div:first-child').removeClass('d-none');
+            //$('#recently-blocked').appendTo('#contentarea > div:first-child').removeClass('d-none');
+			$('#recently-blocked').insertBefore('.footerbar').removeClass('d-none');
         });
     </script><!-- END HOOK: RECENT TICKET IMPORT FAILURES -->";
 
