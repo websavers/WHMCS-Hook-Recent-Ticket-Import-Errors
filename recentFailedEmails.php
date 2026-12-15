@@ -1,61 +1,87 @@
 <?php
 // Show recently imported ticket failures on Support Tickets page
 // https://whmcs.community/topic/296515-hook-to-show-recent-imported-ticket-failures-on-support-tickets-page/
-// version 1.8
+// version 1.9
 
 use WHMCS\Database\Capsule;
 
 add_hook('AdminSupportTicketPagePreTickets', 1, function($vars) {
 
-	if (!empty($_POST) || !empty($_GET)) return; //don't show when data is submit to the page
-	
+	if (!empty($_POST) || !empty($_GET)) return; // don't show when data is submitted to the page
+
 	$output = "<!-- HOOK: RECENT TICKET IMPORT FAILURES -->
-		<div id='recently-blocked' class='d-none'><h2>Recently Blocked Messages &nbsp; <small><i class='far fa-eye'></i> <a href='systemmailimportlog.php' target='_blank'>SEE ALL</a></small></h2>
+		<div id='recently-blocked' class='d-none'><h2>Recently Blocked Messages &nbsp; <small><i class='far fa-eye'></i> <a href='systemmailimportlog.php' target='_blank' rel='noopener noreferrer'>SEE ALL</a></small></h2>
 		<table id='sortabletbl1' class='datatable' style='width:100%'>
 		<tr><th>Date</th><th>Name/Email</th><th>Subject</th><th>Reason</th><th></th></tr>";
-	
-	foreach (Capsule::table('tblticketmaillog')->where('status', 'not like', '%successful%')->where('email', 'not like', 'mailer-daemon%')->orderBy('id', 'desc')->limit(15)->get() as $msg){
+
+	foreach (Capsule::table('tblticketmaillog')
+		->where('status', 'not like', '%successful%')
+		->where('email', 'not like', 'mailer-daemon%')
+		->orderBy('id', 'desc')
+		->limit(15)
+		->get() as $msg) {
 
 		/* Vars */
-		if ($msg->name === $msg->email) $name = htmlspecialchars($msg->name);
-		else $name = htmlspecialchars($msg->name) . " <" . htmlspecialchars($msg->email) . ">";
-		
-		$subject = htmlspecialchars($msg->subject);
-		$status = htmlspecialchars($msg->status);
+		$name = htmlspecialchars((string) $msg->name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		$email = htmlspecialchars((string) $msg->email, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+		if ($msg->name !== $msg->email) {
+			$name .= " &lt;" . $email . "&gt;";
+		}
+
+		$subject = htmlspecialchars((string) $msg->subject, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+		$status = htmlspecialchars((string) $msg->status, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 		/* Date */
-		$today = new DateTime();
-		$msg_date = new DateTime($msg->date);
-		$interval = $today->diff($msg_date);
-		$date_interval = abs($interval->format('%R%a'));
-		
-		if ($date_interval == 0 && $interval->h < date('H')) {
-		    $date_interval = $msg_date->format('g:ia');
-		}
-		else if ($date_interval == 0 && $interval->h >= date('H')){
-		    $date_interval = 'Yesterday';
-		}
-		else if ($date_interval == 1) $date_interval = 'Yesterday';
-		else $date_interval .= ' days ago';
+		try {
+			$today = new DateTime();
+			$msg_date = new DateTime($msg->date);
+			$interval = $today->diff($msg_date);
+			$date_interval = abs((int) $interval->format('%R%a'));
 
-		$abs_admin_url = $GLOBALS['CONFIG']['SystemURL'] . '/' . $GLOBALS['customadminpath'];
-		
+			if ($date_interval == 0 && $interval->h < (int) date('H')) {
+				$date_interval = $msg_date->format('g:ia');
+			}
+			else if ($date_interval == 0 && $interval->h >= (int) date('H')) {
+				$date_interval = 'Yesterday';
+			}
+			else if ($date_interval == 1) {
+				$date_interval = 'Yesterday';
+			}
+			else {
+				$date_interval .= ' days ago';
+			}
+		}
+		catch (Exception $e) {
+			$date_interval = 'Unknown';
+		}
+
+		$abs_admin_url = rtrim((string) $GLOBALS['CONFIG']['SystemURL'], '/') . '/' . trim((string) $GLOBALS['customadminpath'], '/');
+		$record_url = htmlspecialchars(
+			$abs_admin_url . '/logs/system-mail-import-log/record/' . (int) $msg->id,
+			ENT_QUOTES | ENT_SUBSTITUTE,
+			'UTF-8'
+		);
+
 		$output .= "
 		<tr>
-			<td>$date_interval</td><td>$name</td><td>$subject</td><td>$status</td>
+			<td>" . htmlspecialchars((string) $date_interval, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</td>
+			<td>$name</td>
+			<td>$subject</td>
+			<td>$status</td>
 			<td>
-				<a href='$abs_admin_url/logs/system-mail-import-log/record/{$msg->id}' class='open-modal' data-modal-title='Viewing Email Message Log Entry'>
-					<button class='btn btn-default'>View</button>
+				<a href='$record_url' class='open-modal' data-modal-title='Viewing Email Message Log Entry'>
+					<span class='btn btn-default'>View</span>
 				</a>
 			</td>
 		</tr>";
 	}
-	
-	return  "$output</table><br /></div>
+
+	return "$output</table><br /></div>
 	<script>
         jQuery(document).ready(function($){ /* Move to bottom of page */
-        $('#recently-blocked').appendTo('#contentarea > div:first-child').removeClass('d-none');
+            $('#recently-blocked').appendTo('#contentarea > div:first-child').removeClass('d-none');
         });
     </script><!-- END HOOK: RECENT TICKET IMPORT FAILURES -->";
-	
+
 });
