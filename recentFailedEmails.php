@@ -11,7 +11,7 @@ add_hook('AdminSupportTicketPagePreTickets', 1, function($vars) {
 
 	$output = "<!-- HOOK: RECENT TICKET IMPORT FAILURES -->
 		<div id='recently-blocked' class='d-none'><hr /><h2>Recently Blocked Messages &nbsp; <small><i class='far fa-eye'></i> <a href='systemmailimportlog.php' target='_blank' rel='noopener noreferrer'>SEE ALL</a></small></h2>
-		<table id='sortabletbl1' class='datatable' style='width:100%'><thead>
+		<table id='recently-blocked-tbl' class='datatable' style='width:100%'><thead>
 		<tr><th>Date</th><th>Name/Email</th><th>Subject</th><th>Reason</th><th></th></tr>
 		</thead><tbody>";
 
@@ -30,32 +30,11 @@ add_hook('AdminSupportTicketPagePreTickets', 1, function($vars) {
 			$name .= " &lt;" . $email . "&gt;";
 		}
 
+		$date = new DateTime($msg->date);
+
 		$subject = htmlspecialchars((string) $msg->subject, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 		$status = htmlspecialchars((string) $msg->status, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-		/* Date */
-		try {
-			$today = new DateTime();
-			$msg_date = new DateTime($msg->date);
-			$interval = $today->diff($msg_date);
-			$date_interval = abs((int) $interval->format('%R%a'));
-
-			if ($date_interval == 0 && $interval->h < (int) date('H')) {
-				$date_interval = $msg_date->format('g:ia');
-			}
-			else if ($date_interval == 0 && $interval->h >= (int) date('H')) {
-				$date_interval = 'Yesterday';
-			}
-			else if ($date_interval == 1) {
-				$date_interval = 'Yesterday';
-			}
-			else {
-				$date_interval .= ' days ago';
-			}
-		}
-		catch (Exception $e) {
-			$date_interval = 'Unknown';
-		}
+		$date = htmlspecialchars($date->format('Y-m-d H:i:s'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 		$abs_admin_url = rtrim((string) $GLOBALS['CONFIG']['SystemURL'], '/') . '/' . trim((string) $GLOBALS['customadminpath'], '/');
 		$record_url = htmlspecialchars(
@@ -66,7 +45,7 @@ add_hook('AdminSupportTicketPagePreTickets', 1, function($vars) {
 
 		$output .= "
 		<tr>
-			<td>" . htmlspecialchars((string) $date_interval, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</td>
+			<td>$date</td>
 			<td>$name</td>
 			<td>$subject</td>
 			<td>$status</td>
@@ -80,13 +59,15 @@ add_hook('AdminSupportTicketPagePreTickets', 1, function($vars) {
 
 	return "$output</tbody></table><br /></div>
 	<script>
-        jQuery(document).ready(function($){ /* Move to bottom of page */
+        jQuery(document).ready(function($){ 
+			// Move to bottom of page
 			var puthere = jQuery('#frmRecordsFound').parent('div');
-			if (puthere.length > 0)
+			if (puthere.length > 0){
 				$('#recently-blocked').appendTo(puthere).removeClass('d-none');
-        });
-		jQuery(document).ready(function() {
-		jQuery('#sortabletbl1').DataTable({
+			}
+			// Activate dataTables
+			$('#recently-blocked-tbl').DataTable({
+				'order': [[0, 'desc']],
 				'paging': true,
 				'pageLength': 5,
 				'lengthMenu': [5, 10, 25, 50],
@@ -96,7 +77,8 @@ add_hook('AdminSupportTicketPagePreTickets', 1, function($vars) {
 					{ 'orderable': false, 'targets': 4 } // Disables sorting on the empty 5th action column
 				]
 			});
-		});
+        });
+
     </script><!-- END HOOK: RECENT TICKET IMPORT FAILURES -->";
 
 });
